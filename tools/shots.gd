@@ -14,6 +14,9 @@ var shots := {
 	overcast = ["overcast", 12.0, VALLEY, Vector3(0, 0.08, -1)],
 	shadows = ["fair", 12.5, Vector3(0, 9000, 9000), Vector3(0, -0.9, -1)],
 	sunset = ["broken", 18.6, VALLEY, Vector3(-1, 0.12, -0.15)],
+	rays = ["broken", 16.8, Vector3(0, 700, 7000), Vector3(-1, 0.08, 0.1)],
+	rays_street = ["fair", 17.0, Vector3(14, 1.7, 9), Vector3(-1, 0.2, -0.25)],
+	rays_up = ["towering", 16.0, Vector3(0, 500, 3000), Vector3(-1, 0.3, 0.25)],
 	dusk = ["fair", 19.3, VALLEY, Vector3(-1, 0.15, -0.3)],
 	high_noon = ["clear", 12.0, Vector3(0, 9000, 9000), Vector3(0.3, -0.05, -1)],
 	twilight = ["clear", 19.0, VALLEY, Vector3(0.3, 0.05, 1)],
@@ -43,6 +46,9 @@ func _go() -> void:
 	demo.get_node("Label").visible = false
 	var names := args.filter(func(a: String) -> bool: return shots.has(a))
 	var qualities := range(4).filter(func(q: int) -> bool: return args.has("--" + Weatherglass.Quality.keys()[q].to_lower()))
+	for arg: String in args:
+		if arg.begins_with("--rays="):
+			sky.god_rays = arg.trim_prefix("--rays=").to_float()
 	if names.is_empty():
 		names = ["fair", "above", "inside", "storm", "overcast"] if bench else shots.keys()
 	if qualities.is_empty():

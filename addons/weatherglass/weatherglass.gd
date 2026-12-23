@@ -56,6 +56,10 @@ enum Quality {
 ## How bright the edge of a cloud in front of the sun is.
 @export_range(0.0, 0.95, 0.01) var silver_lining := 0.72
 
+## How strong the god rays are: light between the shadows of clouds, and around whatever stands in front of the sun.
+## 0 turns them off and saves their time.
+@export_range(0.0, 3.0, 0.01) var god_rays := 1.0
+
 @export_group("Shadows of clouds", "shadow_")
 ## How dark the ground under a cloud gets. 0 turns the shadows off and saves their time.
 @export_range(0.0, 1.0, 0.01) var shadow_strength := 0.7
@@ -97,10 +101,10 @@ const _NIGHT_GLOW := Vector3(0.004, 0.007, 0.015)
 const _TWILIGHT_GLOW := Vector3(0.050, 0.066, 0.105)
 # Divisor of the resolution, steps, steps to the sun.
 const _STEPS := {
-	Quality.LOW: [3, 48, 4],
-	Quality.MEDIUM: [2, 80, 5],
-	Quality.HIGH: [2, 128, 7],
-	Quality.ULTRA: [1, 200, 10],
+	Quality.LOW: [3, 48, 4, 12],
+	Quality.MEDIUM: [2, 80, 5, 20],
+	Quality.HIGH: [2, 128, 7, 28],
+	Quality.ULTRA: [1, 200, 10, 40],
 }
 
 var _effect: WeatherglassEffect
@@ -510,6 +514,9 @@ func _settings() -> Dictionary:
 		planet_radius = planet_radius,
 		shadow_strength = shadow_strength * _shadow_share * smoothstep(0.02, 0.12, _cloud_sun_direction.y) * (1.0 - 0.9 * _overcast),
 		shadow_width = shadow_width,
+		cloud_rays = god_rays * smoothstep(0.02, 0.12, _cloud_sun_direction.y) * (1.0 - _overcast),
+		sun_rays = god_rays * smoothstep(-0.05, 0.0, _cloud_sun_direction.y),
+		ray_steps = steps[3],
 		fog_density = 3.0 / _now.visibility,
 		fog_height = _now.fog_height,
 		fog_color = _fog_light,

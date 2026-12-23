@@ -4,7 +4,7 @@ extends CompositorEffect
 ## Draws clouds, their shadows and fog. [Weatherglass] makes one of these and feeds it; use that node.
 ##
 ## Per frame: a shadow map, the march through the clouds at reduced resolution, an average with the
-## frames before, and one pass at full resolution that puts it all into the picture. The noise textures are baked once, on the GPU.
+## frames before, the god rays, and one pass at full resolution that puts it all into the picture. The noise textures are baked once, on the GPU.
 
 const _BAKES := {
 	shape = [preload("shaders/bake_shape.glsl"), Vector3i(128, 128, 128)],
@@ -15,9 +15,10 @@ const _PASSES := {
 	march = preload("shaders/march.glsl"),
 	temporal = preload("shaders/temporal.glsl"),
 	shadow = preload("shaders/shadow.glsl"),
+	rays = preload("shaders/rays.glsl"),
 }
 const _COMPOSITE := preload("shaders/composite.glsl")
-const _PARAMS_SIZE := 24 * 16
+const _PARAMS_SIZE := 25 * 16
 const _SHADOW_TEXELS := 256
 const _CONTEXT := &"weatherglass"
 
@@ -116,7 +117,7 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
 	if measure:
 		_read_times()
 		_rd.capture_timestamp("weatherglass begin")
-	if s.shadow_strength > 0.0:
+	if s.shadow_strength > 0.0 or s.cloud_rays > 0.0:
 		_run(&"shadow", Vector2i.ONE * _SHADOW_TEXELS, [
 			_texture(1, _noise.shape, _linear_repeat), _texture(2, _noise.detail, _linear_repeat),
 			_texture(3, _noise.weather, _linear_repeat), _image(4, shadow)])
@@ -127,9 +128,16 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
 	_run(&"temporal", small, [
 		_texture(1, light, _nearest), _texture(2, distance, _nearest),
 		_texture(3, before, _linear_clamp), _image(4, after)])
+	var rays := [buffers.get_texture(_CONTEXT, &"rays_0"), buffers.get_texture(_CONTEXT, &"rays_1")]
+	var rays_now: RID = rays[(number + 1) % 2]
+	if s.cloud_rays + s.sun_rays > 0.0:
+		_run(&"rays", (small + Vector2i.ONE) / 2, [
+			_texture(1, depth, _nearest), _texture(2, shadow, _linear_clamp), _texture(3, after, _linear_clamp),
+			_texture(4, rays[number % 2], _linear_clamp), _image(5, rays_now)])
 	_compose(buffers, [
 		_texture(1, after, _nearest), _texture(2, distance, _nearest),
-		_texture(3, shadow, _linear_clamp), _texture(4, depth, _nearest)])
+		_texture(3, shadow, _linear_clamp), _texture(4, depth, _nearest),
+		_texture(5, rays_now, _nearest)])
 
 
 # With MSAA this draws into the multisampled picture, which transparent objects come into next.
@@ -248,6 +256,8 @@ func _make_textures(buffers: RenderSceneBuffersRD, size: Vector2i) -> bool:
 	var half4 := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 	for name: StringName in [&"light", &"history_0", &"history_1"]:
 		buffers.create_texture(_CONTEXT, name, half4, usage, RenderingDevice.TEXTURE_SAMPLES_1, size, 1, 1, true, false)
+	for name: StringName in [&"rays_0", &"rays_1"]:
+		buffers.create_texture(_CONTEXT, name, half4, usage, RenderingDevice.TEXTURE_SAMPLES_1, (size + Vector2i.ONE) / 2, 1, 1, true, false)
 	buffers.create_texture(_CONTEXT, &"distance", RenderingDevice.DATA_FORMAT_R32G32_SFLOAT, usage,
 		RenderingDevice.TEXTURE_SAMPLES_1, size, 1, 1, true, false)
 	buffers.create_texture(_CONTEXT, &"shadow", RenderingDevice.DATA_FORMAT_R16_SFLOAT, usage,
@@ -314,6 +324,7 @@ func _pack(s: Dictionary, scene: RenderSceneData, view: Dictionary, full: Vector
 	_add(f, s.fog_color, s.flash_ground)
 	_add(f, s.flash_position, s.flash)
 	f.append_array([wind.x, 0.0, wind.y, s.haze_distance])
+	f.append_array([s.cloud_rays, s.sun_rays, s.ray_steps, 0.0])
 	return f.to_byte_array()
 
 

@@ -24,6 +24,7 @@ layout(std140, set = 0, binding = 0) uniform Params {
 	vec4 fog_color;      // w: how much lightning brightens the ground
 	vec4 flash;          // position of the lightning; w: strength
 	vec4 drift;          // how far the clouds moved since the last frame; w: distance at which they fade
+	vec4 rays;           // strength of the clouds' and of the other god rays, steps, -
 } p;
 
 const float NO_HIT = 1e9;

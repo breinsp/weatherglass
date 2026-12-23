@@ -1,0 +1,15 @@
+// How much sunlight the clouds let through to a point below them, from the shadow map. Needs `shadow_tex`.
+float clouds_let_through(vec3 at) {
+	if (at.y >= p.layer.y) {
+		return 1.0;
+	}
+	vec2 xz = at.xz + p.sun_dir.xz / max(p.sun_dir.y, 0.08) * (p.layer.x - at.y);
+	vec2 uv = (xz - p.shadow.xy) / p.shadow.z + 0.5;
+	vec2 border = abs(uv - 0.5) * 2.0;
+	// Beyond the map, the shade that this weather has on average.
+	float inside = 1.0 - smoothstep(0.8, 1.0, max(border.x, border.y));
+	float through = mix(1.0 - p.ambient_bottom.w * 0.8, textureLod(shadow_tex, uv, 0.0).r, inside);
+	// A mountain in the clouds has only a part of them above it.
+	float above = clamp((p.layer.y - at.y) / (p.layer.y - p.layer.x), 0.0, 1.0);
+	return pow(max(through, 1e-4), above);
+}

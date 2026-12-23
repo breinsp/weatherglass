@@ -26,6 +26,7 @@
 - **Clouds** that are really there: ray-marched on the GPU, lit by the sun or the moon, and you can fly
   over, under and through them.
 - **Shadows** of these clouds on the ground, moving with the wind.
+- **God rays**: shafts of light between the shadows of clouds, and around houses and trees in front of the sun.
 - **Day and night**: a sky worked out from what air does to sunlight, with sunsets, a moon, stars, and a sun
   that follows latitude and season. It drives your `DirectionalLight3D`.
 - **Fog and haze** that lie in valleys and glow towards the sun.
@@ -43,8 +44,8 @@ You need Godot 4.7 with the Forward+ renderer. Other versions have not been trie
 3. Give its `weather` one of the files in `addons/weatherglass/weather`.
 
 It uses the first `WorldEnvironment` and `DirectionalLight3D` it finds, or the ones you give it, and makes its own where
-there is none. To get
-its sky in an environment of yours, use a `ShaderMaterial` with `shaders/sky.gdshader` as the sky's material.
+there is none. To get its sky in an environment of yours, use a `ShaderMaterial` with `shaders/sky.gdshader` as the
+sky's material.
 Turn off the environment's own fog, or you will have both.
 
 ```gdscript
@@ -81,18 +82,20 @@ Open the folder in Godot and press play. Keys 1 to 9 change the weather, left an
 
 ## How fast is it?
 
-GPU time per frame for clouds, their shadows and fog, at 1920 × 1080 on a GeForce RTX 5060 Ti, in milliseconds
+GPU time per frame for clouds, their shadows, fog and god rays, at 1920 × 1080 on a GeForce RTX 5060 Ti, in milliseconds
 (median of 150 frames):
 
 | View | Low | Medium | High |
 |---|---|---|---|
-| Fair weather, from the ground | 0.21 | 0.37 | 0.55 |
-| Above broken clouds | 0.25 | 0.50 | 0.73 |
-| Inside the cloud layer | 0.31 | 0.78 | 1.32 |
-| Storm | 0.18 | 0.28 | 0.38 |
-| Overcast | 0.26 | 0.48 | 0.74 |
+| Fair weather, from the ground | 0.25 | 0.42 | 0.61 |
+| Low sun behind broken clouds, with god rays | 0.37 | 0.75 | 1.09 |
+| Above broken clouds | 0.28 | 0.54 | 0.77 |
+| Inside the cloud layer | 0.34 | 0.83 | 1.38 |
+| Storm | 0.21 | 0.32 | 0.43 |
+| Overcast | 0.29 | 0.52 | 0.80 |
 
-The shadows are 0.02 to 0.03 ms of that. The script takes about 0.05 ms per frame on the CPU, and 0.14 ms while
+The shadows are 0.02 to 0.03 ms of that. The god rays are 0.03 to 0.05 ms, and up to 0.11 ms while the camera looks
+into a low sun; `god_rays = 0` saves all of it. The script takes about 0.05 ms per frame on the CPU, and 0.14 ms while
 the weather changes. Sky, rain and snow are drawn by Godot and are not in the table. It has only been measured on
 this one card. Measure on yours:
 
@@ -106,7 +109,9 @@ godot --path . -s res://tools/shots.gd -- --bench
 - The clouds are not in reflections. Their light on the scene is: under a closed cover the world turns gray.
 - Cloud shadows darken the finished picture. In a cloud's shadow, lamps and glowing things get darker too.
 - Glass, water and particles are drawn over clouds and fog, and get neither their fog nor their shadow.
-- No light shafts yet, no puddles or splashes, and no sounds.
+- Houses, trees and mountains only throw god rays while the sun is in the picture or just outside it. Clouds always do,
+  until the sun is about to set.
+- No puddles or splashes, and no sounds.
 - One layer of clouds. No high cirrus above it.
 - Tried with MSAA, TAA, FSR 1 and FSR 2, with Vulkan and Direct3D 12, in the editor, and packed as for an exported
   game. Not tried: other graphics cards, other systems than Windows, and a finished export with its own executable.

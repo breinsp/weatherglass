@@ -16,6 +16,7 @@ const MODES := {
 # Place, look direction, and per frame: meters and radians.
 const MOVES := {
 	turn = [Vector3(0, 1.7, 13), Vector3(0.05, 0.12, -1), Vector3.ZERO, 0.012],
+	sun = [Vector3(14, 1.7, 9), Vector3(-0.85, 0.3, 0.5), Vector3.ZERO, 0.008],
 	fly = [Vector3(0, 4200, 9000), Vector3(0.3, -0.22, -1), Vector3(1.5, 0.0, -4.0), 0.0],
 }
 

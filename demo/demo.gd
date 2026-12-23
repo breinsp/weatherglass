@@ -4,7 +4,7 @@ extends Node3D
 const WEATHERS: PackedStringArray = ["clear", "fair", "broken", "towering", "overcast", "rain", "storm", "snow", "fog"]
 const HELP := "WASD, Q and E fly   Shift faster   Right mouse button looks around
 1 to 9 weather: clear, fair, broken, towering, overcast, rain, storm, snow, fog
-Left and right change the time   T lets it run   F quality   G cloud shadows   H hides this"
+Left and right change the time   T lets it run   F quality   G cloud shadows   R god rays   H hides this"
 
 @export var speed := 120.0
 var _snow := 0.0
@@ -61,6 +61,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				sky.quality = (sky.quality + 1) % 4 as Weatherglass.Quality
 			KEY_G:
 				sky.shadow_strength = 0.0 if sky.shadow_strength > 0.0 else 0.7
+			KEY_R:
+				sky.god_rays = 0.0 if sky.god_rays > 0.0 else 1.0
 			KEY_H:
 				label.visible = not label.visible
 

@@ -16,22 +16,32 @@ layout(set = 0, binding = 1) uniform sampler2D light_tex;
 layout(set = 0, binding = 2) uniform sampler2D distance_tex;
 layout(set = 0, binding = 3) uniform sampler2D shadow_tex;
 layout(set = 0, binding = 4) uniform sampler2D scene_depth;
+layout(set = 0, binding = 5) uniform sampler2D rays_tex;
 layout(location = 0) out vec4 result;
 
+#include "sunlight.glslinc"
+
 float sunlight(vec3 at) {
-	float strength = p.shadow.w;
-	if (strength <= 0.0 || at.y >= p.layer.y) {
-		return 1.0;
+	return p.shadow.w > 0.0 ? mix(1.0, clouds_let_through(at), p.shadow.w) : 1.0;
+}
+
+// The god rays at this pixel, from the texels that saw about the same distance.
+vec2 rays(vec2 uv, float scene) {
+	ivec2 size = textureSize(rays_tex, 0);
+	vec2 at = uv * vec2(size) - 0.5;
+	ivec2 corner = ivec2(floor(at));
+	vec2 f = at - vec2(corner);
+	vec2 sum = vec2(0.0);
+	float weights = 0.0;
+	for (int i = 0; i < 4; i++) {
+		ivec2 o = ivec2(i & 1, i >> 1);
+		vec3 r = texelFetch(rays_tex, clamp(corner + o, ivec2(0), size - 1), 0).rgb;
+		vec2 b = mix(1.0 - f, f, vec2(o));
+		float w = (b.x * b.y + 1e-3) / (0.05 + abs(r.b - scene) / scene);
+		sum += r.rg * w;
+		weights += w;
 	}
-	vec2 xz = at.xz + p.sun_dir.xz / max(p.sun_dir.y, 0.08) * (p.layer.x - at.y);
-	vec2 uv = (xz - p.shadow.xy) / p.shadow.z + 0.5;
-	vec2 border = abs(uv - 0.5) * 2.0;
-	// Beyond the map, the shade that this weather has on average.
-	float inside = 1.0 - smoothstep(0.8, 1.0, max(border.x, border.y));
-	float through = mix(1.0 - p.ambient_bottom.w * 0.8, textureLod(shadow_tex, uv, 0.0).r, inside);
-	// A mountain in the clouds has only a part of them above it.
-	float above = clamp((p.layer.y - at.y) / (p.layer.y - p.layer.x), 0.0, 1.0);
-	return mix(1.0, pow(max(through, 1e-4), above), strength);
+	return sum / weights;
 }
 
 // How much haze lies on the first t meters of a ray. It gets thinner with height, so this can be solved.
@@ -73,10 +83,29 @@ void main() {
 		weights += w;
 	}
 	vec4 cloud = sum / weights;
+	// The sun is so bright that the last few percent would show its disc through any cloud.
+	cloud.a = max(cloud.a - 0.04, 0.0) / 0.96;
 	float cloud_distance = distance_sum / weights;
 
 	float toward_sun = max(dot(dir, p.sun_dir.xyz), 0.0);
 	vec3 fog_light = p.fog_color.rgb + p.sun_color.rgb * p.fog.w * (pow(toward_sun, 6.0) * 0.25 + pow(toward_sun, 40.0) * 0.5);
+
+	float depth_all = haze(min(scene, 150000.0), dir.y);
+	// Air in the shade of a cloud glows less, and the light between the shades stands out.
+	float shade = 0.0;
+	vec3 beams = vec3(0.0);
+	if (p.rays.x + p.rays.y > 0.0) {
+		vec2 r = rays(uv, min(scene, 60000.0));
+		float air = 1.0 - exp(-depth_all);
+		shade = (1.0 - r.x) * min(p.rays.x * 0.4, 0.8);
+		fog_light *= 1.0 - shade;
+		float cloudy = p.ambient_bottom.w * 0.8;
+		// Thicker than the air really is, or nobody would see them on a clear day.
+		float dust = 1.0 - exp(-depth_all * 5.0);
+		beams = p.sun_color.rgb * (r.x * r.x * p.rays.x * cloudy * dust * (0.08 + 1.5 * pow(toward_sun, 4.0))
+			// Most where some of the light is cut off: an open sky has its glow already.
+			+ r.y * (1.1 - r.y) * p.rays.y * (0.12 + 0.88 * dust) * 1.8 * pow(toward_sun, 8.0));
+	}
 
 	float keep = 1.0;
 	vec3 add = vec3(0.0);
@@ -84,9 +113,9 @@ void main() {
 		keep = sunlight(p.cam_pos.xyz + dir * scene) * (1.0 + p.fog_color.w);
 	}
 	// The sky has the haze of a clear day already.
-	float depth_all = haze(min(scene, 150000.0), dir.y);
 	float depth_front = haze(min(cloud_distance, scene), dir.y);
 	if (scene >= NO_HIT) {
+		keep *= 1.0 - shade * (1.0 - exp(-depth_all));
 		float clear_day = 3.0 / 60000.0 / max(p.fog.x, 1e-9);
 		depth_all *= clamp(1.0 - clear_day, 0.0, 1.0);
 		depth_front = min(depth_front, depth_all);
@@ -99,5 +128,5 @@ void main() {
 	add = add * cloud.a + cloud.rgb;
 	keep *= front;
 	add = add * front + fog_light * (1.0 - front);
-	result = vec4(add, keep);
+	result = vec4(add + beams, keep);
 }

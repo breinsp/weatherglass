@@ -84,6 +84,12 @@ func _go() -> void:
 	a._process(0.0)
 	_check(other.compositor != null and other.compositor.compositor_effects.size() == 1, "the clouds go to the environment that was chosen")
 	a.world_environment = null
+	a.time_of_day = 16.0
+	a._process(0.0)
+	_check(a._settings().cloud_rays > 0.3, "clouds throw god rays in the afternoon")
+	a.god_rays = 0.0
+	_check(a._settings().cloud_rays + a._settings().sun_rays == 0.0, "god rays can be turned off")
+	a.god_rays = 1.0
 	a.change_weather(storm, 10.0)
 	for i in 5:
 		a._process(1.0)

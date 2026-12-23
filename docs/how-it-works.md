@@ -2,7 +2,7 @@
 
 ## Clouds
 
-Four passes run before transparent objects are drawn (`weatherglass_effect.gd`):
+Five passes run before transparent objects are drawn (`weatherglass_effect.gd`):
 
 1. **Shadow map** (`shadow.glsl`): 256 × 256 texels over 24 km around the camera. Each holds how much sunlight gets
    through the clouds above it.
@@ -11,7 +11,10 @@ Four passes run before transparent objects are drawn (`weatherglass_effect.gd`):
    the cloud it lies. Light that is scattered more than once is approximated by three terms that reach deeper each time.
 3. **Average** (`temporal.glsl`): each frame starts its steps at another place, and this mixes it with the frames
    before, moved to where the clouds are now.
-4. **Picture** (`composite.glsl`): at full resolution. Clouds, shadows and fog only take light away or add some, so
+4. **God rays** (`rays.glsl`): at a quarter of the resolution, two numbers for each ray. One is how much of the air on it
+   the sun reaches, from up to 40 looks into the shadow map. The other is how free the way to the sun is, from as many
+   looks at the depth buffer and the clouds between this pixel and the sun. Both are mixed with the frames before.
+5. **Picture** (`composite.glsl`): at full resolution. Clouds, shadows, fog and god rays only take light away or add some, so
    it is one draw with blending. That is why it works with MSAA, and why rain is drawn on top of clouds.
 
 `clouds.glslinc` says what a cloud is. A weather map says where clouds are and how tall they grow, a 3D noise gives
@@ -19,6 +22,9 @@ them billows, and a finer one tears their edges. Close to the camera the finer o
 
 Thick parts of a cloud get less light from the sky than the wisps around them. That is a guess from the density at
 the point itself, not a measurement, but it costs nothing and shows the billows in the shade.
+
+The god rays are stronger than real ones: the air counts as five times as thick, or nobody would see them on a clear day.
+Shaded air also glows less, which is what makes the light next to it stand out.
 
 The layer curves down to the horizon like the earth's. The curve is worked out relative to the camera, because
 a radius of 6360 km does not leave enough precision in 32 bits.
