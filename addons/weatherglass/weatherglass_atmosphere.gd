@@ -55,7 +55,9 @@ static func sky(direction: Vector3, sun: Vector3) -> Vector3:
 		var here := (RAYLEIGH + OZONE) * r + Vector3.ONE * (MIE * 1.1 * m)
 		var middle := depth + here * 0.5
 		var through := Vector3(exp(-middle.x), exp(-middle.y), exp(-middle.z))
-		light += sunlight(altitude, clampf(sun_up, -1.0, 1.0)) * through * (RAYLEIGH * (r * rayleigh_phase) + Vector3.ONE * (MIE * m * mie_phase))
+		var lit := sunlight(altitude, clampf(sun_up, -1.0, 1.0))
+		lit += (Vector3.ONE - lit) * (0.45 * smoothstep(0.05, 0.4, sun_up))
+		light += lit * through * (RAYLEIGH * (r * rayleigh_phase) + Vector3.ONE * (MIE * m * mie_phase))
 		depth += here
 	return light * PI
 

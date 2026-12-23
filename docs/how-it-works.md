@@ -15,7 +15,10 @@ Four passes run before transparent objects are drawn (`weatherglass_effect.gd`):
    it is one draw with blending. That is why it works with MSAA, and why rain is drawn on top of clouds.
 
 `clouds.glslinc` says what a cloud is. A weather map says where clouds are and how tall they grow, a 3D noise gives
-them billows, and a finer one tears their edges. All three textures are baked on the GPU at the first frame.
+them billows, and a finer one tears their edges. Close to the camera the finer one is used a second time, smaller. All three textures are baked on the GPU at the first frame.
+
+Thick parts of a cloud get less light from the sky than the wisps around them. That is a guess from the density at
+the point itself, not a measurement, but it costs nothing and shows the billows in the shade.
 
 The layer curves down to the horizon like the earth's. The curve is worked out relative to the camera, because
 a radius of 6360 km does not leave enough precision in 32 bits.
@@ -24,7 +27,11 @@ a radius of 6360 km does not leave enough precision in 32 bits.
 
 `sky.gdshader` adds up the light that air and haze scatter along a view ray, for ten points. How much air lies
 between a point and the sun comes from Schüler's approximation of the Chapman function. A small constant stands in
-for light that is scattered more than once.
+for light that is scattered more than once, and a part of what the air takes out of the sunlight is put back, or the
+horizon would be pink at noon. The sky knows how high the camera is, in steps of 100 m.
+
+After sunset a bluish glow stands in for light that the high air passes on. Cloud shadows fade as the sky takes over
+from the sun.
 
 `weatherglass_atmosphere.gd` is the same model in GDScript. It gives the colors of the sun, the clouds' surroundings
 and the fog, so that they fit the sky. It is worked out again only when the sun or the weather has changed.

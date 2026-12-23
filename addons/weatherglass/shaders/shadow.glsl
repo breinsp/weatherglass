@@ -22,7 +22,7 @@ void main() {
 	float sum = 0.0;
 	for (int i = 0; i < STEPS; i++) {
 		float up = (float(i) + 0.5) * rise;
-		sum += cloud_density(vec3(xz.x, p.layer.x, xz.y) + step_dir * up, false);
+		sum += cloud_density(vec3(xz.x, p.layer.x, xz.y) + step_dir * up, false, 0.0);
 	}
 	imageStore(result, texel, vec4(exp(-sum * rise * length(step_dir))));
 }

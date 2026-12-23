@@ -42,8 +42,8 @@ vec2 layer_segment(float dir_y) {
 	return vec2(0.0, min(leave_low, high.y));
 }
 
-// `at` has the altitude in y. `fine` adds the wisps.
-float cloud_density(vec3 at, bool fine) {
+// `at` has the altitude in y. `fine` adds the wisps, `close` the small billows that only show from nearby.
+float cloud_density(vec3 at, bool fine, float close) {
 	float h = (at.y - p.layer.x) / (p.layer.y - p.layer.x);
 	if (h <= 0.0 || h >= 1.0) {
 		return 0.0;
@@ -77,7 +77,12 @@ float cloud_density(vec3 at, bool fine) {
 		float cut = dot(wisps, vec3(0.625, 0.25, 0.125));
 		// Torn at the base, billowing above it.
 		cut = mix(cut, 1.0 - cut, clamp(h * 6.0, 0.0, 1.0));
-		d = remap01(d, cut * p.quality.w * (1.0 - d), 1.0);
+		if (close > 0.0) {
+			// The same noise again, smaller. Its middle is taken out, so that clouds keep their size.
+			vec3 small = textureLod(detail_tex, at * p.detail_uv.w * 5.3 + p.detail_uv.xyz * 5.3, 0.0).rgb;
+			cut += (0.5 - dot(small, vec3(0.5, 0.3, 0.2))) * 1.1 * close;
+		}
+		d = remap01(d, max(cut, 0.0) * p.quality.w * (1.0 - d), 1.0);
 	}
 	// Water content rises with height.
 	return d * mix(0.5, 1.4, clamp(h / height, 0.0, 1.0)) * p.ambient_top.w;

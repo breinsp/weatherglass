@@ -4,6 +4,8 @@ shader_type sky;
 // that the sky gives to the scene knows about them. The Weatherglass node sets everything.
 // The air is the same as in weatherglass_atmosphere.gd. Lengths are in kilometers.
 
+// Of the camera. From high up the horizon lies lower, and there is less air in front of it.
+uniform float altitude = 0.0;
 uniform vec3 sun_direction = vec3(0.4, 0.7, -0.5);
 uniform float sun_energy = 1.7;
 uniform vec3 moon_direction = vec3(-0.4, -0.7, 0.5);
@@ -22,9 +24,9 @@ const vec3 RAYLEIGH = vec3(5.8e-3, 13.5e-3, 33.1e-3);
 const float MIE = 4.0e-3;
 const vec3 OZONE = vec3(1.2e-3, 3.5e-3, 0.16e-3);
 
-float air_mass(float altitude, float up, float scale) {
+float air_mass(float height, float up, float scale) {
 	float x = PLANET / scale;
-	float h = altitude / scale;
+	float h = height / scale;
 	float c = sqrt(x + h);
 	if (up >= 0.0) {
 		return scale * c / (c * up + 1.0) * exp(-h);
@@ -33,9 +35,9 @@ float air_mass(float altitude, float up, float scale) {
 	return scale * (2.0 * sqrt(x0) * exp(min(x - x0, 60.0)) - c / (1.0 - c * up) * exp(-h));
 }
 
-vec3 sunlight(float altitude, float up) {
-	float r = min(air_mass(altitude, up, 8.0), 1e5);
-	float m = min(air_mass(altitude, up, 1.2), 1e5);
+vec3 sunlight(float height, float up) {
+	float r = min(air_mass(height, up, 8.0), 1e5);
+	float m = min(air_mass(height, up, 1.2), 1e5);
 	return exp(-(RAYLEIGH + OZONE) * r - MIE * 1.1 * m);
 }
 
@@ -43,10 +45,15 @@ float henyey_greenstein(float c, float g) {
 	return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5));
 }
 
+// How far below the middle the horizon lies.
+float horizon() {
+	return sqrt(2.0 * altitude / PLANET);
+}
+
 vec3 atmosphere(vec3 dir, vec3 sun, out vec3 through) {
 	const int STEPS = 10;
-	float up = max(dir.y, 0.0);
-	float len = -PLANET * up + sqrt(PLANET * PLANET * up * up + 2.0 * PLANET * TOP + TOP * TOP);
+	float up = max(dir.y, -horizon());
+	float len = -PLANET * up + sqrt(PLANET * PLANET * up * up + 2.0 * PLANET * (TOP - altitude));
 	float c = dot(dir, sun);
 	float rayleigh_phase = 3.0 / (16.0 * PI) * (1.0 + c * c) + 0.035;
 	float mie_phase = henyey_greenstein(c, 0.76) + 0.035;
@@ -59,12 +66,15 @@ vec3 atmosphere(vec3 dir, vec3 sun, out vec3 through) {
 		float t = (from + to) * 0.5;
 		float part = to - from;
 		from = to;
-		float altitude = t * up + t * t * (1.0 - up * up) / (2.0 * PLANET);
-		float sun_up = clamp((sun.y * PLANET + t * c) / (PLANET + altitude), -1.0, 1.0);
-		float r = exp(-altitude / 8.0) * part;
-		float m = exp(-altitude / 1.2) * part;
+		float height = altitude + t * up + t * t * (1.0 - up * up) / (2.0 * PLANET);
+		float sun_up = clamp((sun.y * PLANET + t * c) / (PLANET + height), -1.0, 1.0);
+		float r = exp(-height / 8.0) * part;
+		float m = exp(-height / 1.2) * part;
 		vec3 here = (RAYLEIGH + OZONE) * r + MIE * 1.1 * m;
-		light += sunlight(altitude, sun_up) * exp(-depth - here * 0.5) * (RAYLEIGH * r * rayleigh_phase + MIE * m * mie_phase);
+		// A part of what the air takes out of the sunlight comes back from all sides. That keeps the horizon white.
+		vec3 lit = sunlight(height, sun_up);
+		lit += (1.0 - lit) * 0.45 * smoothstep(0.05, 0.4, sun_up);
+		light += lit * exp(-depth - here * 0.5) * (RAYLEIGH * r * rayleigh_phase + MIE * m * mie_phase);
 		depth += here;
 	}
 	through = exp(-depth);
@@ -102,10 +112,10 @@ void sky() {
 
 	float to_moon = dot(EYEDIR, moon_direction);
 	color += moon_light * (pow(max(to_moon, 0.0), 400.0) * 0.4 + pow(max(to_moon, 0.0), 12.0) * 0.05);
-	if (!AT_CUBEMAP_PASS && EYEDIR.y > -0.02) {
-		float above = smoothstep(-0.005, 0.01, EYEDIR.y);
+	if (!AT_CUBEMAP_PASS && EYEDIR.y > -horizon() - 0.02) {
+		float above = smoothstep(-0.005, 0.01, EYEDIR.y + horizon());
 		float to_sun = dot(EYEDIR, sun_direction);
-		color += sunlight(0.0, sun_direction.y) * sun_energy * smoothstep(0.999955, 0.999975, to_sun) * 60.0 * above;
+		color += sunlight(altitude, sun_direction.y) * sun_energy * smoothstep(0.999955, 0.999975, to_sun) * 60.0 * above;
 		// The moon, with a hint of its dark seas.
 		float disc = smoothstep(0.99994, 0.99996, to_moon);
 		if (disc > 0.0) {
@@ -120,5 +130,5 @@ void sky() {
 	if (AT_CUBEMAP_PASS) {
 		color = mix(color, cloud_light, overcast);
 	}
-	COLOR = mix(color, ground, smoothstep(0.0, -0.08, EYEDIR.y));
+	COLOR = mix(color, ground, smoothstep(0.0, -0.08, EYEDIR.y + horizon()));
 }

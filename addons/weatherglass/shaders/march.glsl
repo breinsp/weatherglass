@@ -29,7 +29,7 @@ float phase(float c, float squash) {
 }
 
 // How much cloud lies between a point and the sun.
-float depth_to_sun(vec3 at) {
+float depth_to_sun(vec3 at, float close) {
 	int count = int(p.quality.y);
 	float reach = (p.layer.y - p.layer.x) * 0.55;
 	float sum = 0.0;
@@ -38,7 +38,7 @@ float depth_to_sun(vec3 at) {
 		float f = float(i) / float(count);
 		float to = reach * f * f;
 		float middle = mix(from, to, 0.5);
-		sum += cloud_density(at + p.sun_dir.xyz * middle, i <= count / 2) * (to - from);
+		sum += cloud_density(at + p.sun_dir.xyz * middle, i <= count / 2, i <= 2 ? close : 0.0) * (to - from);
 		from = to;
 	}
 	return sum;
@@ -97,7 +97,7 @@ void main() {
 			vec3 at = vec3(p.cam_pos.x + dir.x * t, altitude_at(t, dir.y), p.cam_pos.z + dir.z * t);
 
 			if (coarse) {
-				if (cloud_density(at, false) > 0.0) {
+				if (cloud_density(at, false, 0.0) > 0.0) {
 					// Something is here: go back and look closely.
 					coarse = false;
 					empty = 0;
@@ -108,17 +108,20 @@ void main() {
 				continue;
 			}
 
-			float d = cloud_density(at, t < 40000.0);
+			float close = 1.0 - smoothstep(800.0, 3500.0, t);
+			float d = cloud_density(at, t < 40000.0, close);
 			if (d > 0.0) {
 				empty = 0;
 				float h = (at.y - p.layer.x) / (p.layer.y - p.layer.x);
-				float shade = depth_to_sun(at);
+				float shade = depth_to_sun(at, close);
 				// `sun_color` is the light on a white wall; times pi is what arrives from the sun.
 				float sun = PI * (phases.x * exp(-shade)
 					+ phases.y * 0.55 * exp(-shade * 0.35)
 					+ phases.z * 0.35 * exp(-shade * 0.10));
+				// Thick parts see less of the sky than the wisps around them.
+				float open = mix(1.4, 0.5, clamp(d / p.ambient_top.w * 1.6, 0.0, 1.0));
 				vec3 source = p.sun_color.rgb * sun
-					+ mix(p.ambient_bottom.rgb, p.ambient_top.rgb, sqrt(clamp(h, 0.0, 1.0)));
+					+ mix(p.ambient_bottom.rgb, p.ambient_top.rgb, sqrt(clamp(h, 0.0, 1.0))) * open;
 				if (p.flash.w > 0.0) {
 					vec3 apart = (at - p.flash.xyz) / 1100.0;
 					source += vec3(0.75, 0.82, 1.0) * p.flash.w * exp(-dot(apart, apart));

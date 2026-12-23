@@ -19,7 +19,7 @@
 |---|---|
 | ![White clouds and their shadows on green hills](docs/images/fair.jpg) | ![Cloud tops seen from an aircraft's height, with shadows on the ground](docs/images/above.jpg) |
 | ![Moon, stars and moonlit clouds](docs/images/night.jpg) | ![Rain falling between houses under a dark sky](docs/images/storm.jpg) |
-| ![Snow falling on a gray day](docs/images/snow.jpg) | ![Fog lying between houses](docs/images/fog.jpg) |
+| ![Snow falling on a gray day](docs/images/snow.jpg) | ![Between towering clouds, with small billows on their sides](docs/images/between.jpg) |
 
 ## What it does
 
@@ -85,11 +85,11 @@ GPU time per frame for clouds, their shadows and fog, at 1920 × 1080 on a GeFor
 
 | View | Low | Medium | High |
 |---|---|---|---|
-| Fair weather, from the ground | 0.20 | 0.35 | 0.51 |
-| Above broken clouds | 0.25 | 0.49 | 0.72 |
-| Inside the cloud layer | 0.27 | 0.66 | 1.12 |
-| Storm | 0.16 | 0.25 | 0.34 |
-| Overcast | 0.22 | 0.41 | 0.66 |
+| Fair weather, from the ground | 0.21 | 0.37 | 0.55 |
+| Above broken clouds | 0.25 | 0.50 | 0.73 |
+| Inside the cloud layer | 0.31 | 0.78 | 1.32 |
+| Storm | 0.18 | 0.28 | 0.38 |
+| Overcast | 0.26 | 0.48 | 0.74 |
 
 The shadows are 0.02 to 0.03 ms of that. The script takes about 0.05 ms per frame on the CPU, and 0.14 ms while
 the weather changes. Sky, rain and snow are drawn by Godot and are not in the table. It has only been measured on

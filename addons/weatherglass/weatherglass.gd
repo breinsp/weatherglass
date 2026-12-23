@@ -91,6 +91,8 @@ var moon_direction := Vector3.DOWN
 
 const _SKY := preload("shaders/sky.gdshader")
 const _NIGHT_GLOW := Vector3(0.004, 0.007, 0.015)
+# Light that reaches the ground after the sun has set, scattered more than once high up in the air.
+const _TWILIGHT_GLOW := Vector3(0.050, 0.066, 0.105)
 # Divisor of the resolution, steps, steps to the sun.
 const _STEPS := {
 	Quality.LOW: [3, 48, 4],
@@ -121,6 +123,7 @@ var _flash_at := Vector3.ZERO
 
 # Colors of the light, worked out again when the sun or the weather has moved a little.
 var _lit_sun := Vector3.ZERO
+var _lit_altitude := 0.0
 var _lit_weather := PackedFloat32Array()
 var _cloud_sun := Vector3.ZERO
 var _cloud_sun_direction := Vector3.UP
@@ -129,6 +132,7 @@ var _ground_light := Vector3.ZERO
 var _fog_light := Vector3.ZERO
 var _rain_light := Vector3.ZERO
 var _overcast := 0.0
+var _shadow_share := 1.0
 
 
 func _enter_tree() -> void:
@@ -391,11 +395,15 @@ func _on_sky(hour: float, declination: float) -> Vector3:
 
 func _update_light() -> void:
 	var numbers := _now.packed()
+	# In kilometers, and in steps: every change makes Godot draw the sky's reflections again.
+	var camera := get_viewport().get_camera_3d()
+	var altitude := snappedf(clampf((camera.global_position.y - sea_level) * 0.001, 0.0, 30.0), 0.1) if camera else 0.0
 	# A thirtieth of a degree, a sixteenth of the sun's width.
-	if sun_direction.distance_squared_to(_lit_sun) < 3.4e-7 and numbers == _lit_weather:
+	if sun_direction.distance_squared_to(_lit_sun) < 3.4e-7 and numbers == _lit_weather and altitude == _lit_altitude:
 		return
 	_lit_sun = sun_direction
 	_lit_weather = numbers
+	_lit_altitude = altitude
 
 	_overcast = smoothstep(0.5, 1.0, _now.coverage)
 	var up := sun_direction.y
@@ -424,7 +432,8 @@ func _update_light() -> void:
 		var side := Vector3.UP if absf(_cloud_sun_direction.y) < 0.99 else Vector3.RIGHT
 		_light.look_at_from_position(_light.global_position, _light.global_position - _cloud_sun_direction, side)
 
-	var glow := _NIGHT_GLOW + moon * 0.12
+	var night_glow := _NIGHT_GLOW + _TWILIGHT_GLOW * smoothstep(-0.2, -0.05, up) * (1.0 - smoothstep(0.0, 0.25, up))
+	var glow := night_glow + moon * 0.12
 	var flat := Vector3(sun_direction.x, 0.0, sun_direction.z).normalized()
 	var zenith := WeatherglassAtmosphere.sky(Vector3(-flat.x, 2.0, -flat.z).normalized(), sun_direction) * energy + glow
 	var toward := WeatherglassAtmosphere.sky(Vector3(flat.x, 0.12, flat.z).normalized(), sun_direction) * energy + glow
@@ -432,6 +441,9 @@ func _update_light() -> void:
 	var away := WeatherglassAtmosphere.sky(Vector3(-flat.x, 0.12, -flat.z).normalized(), sun_direction) * energy + glow
 	var horizon := (toward + across * 2.0 + away) * 0.25
 	_sky_light = zenith * 0.6 + horizon * 0.4
+	# The other part of the light comes from the sky and gets past every cloud.
+	var from_sun := above_clouds.y * maxf(_cloud_sun_direction.y, 0.0)
+	_shadow_share = minf(from_sun / maxf(from_sun + _sky_light.y, 1e-6) / 0.7, 1.0)
 
 	var on_ground := above_clouds * maxf(_cloud_sun_direction.y, 0.0) + _sky_light
 	# What gets through the clouds.
@@ -451,7 +463,7 @@ func _update_light() -> void:
 		for pair: Array in [
 			["sun_direction", sun_direction], ["sun_energy", energy],
 			["moon_direction", moon_direction], ["moon_light", _vector(moon_color.srgb_to_linear()) * minf(moon_energy, 0.3)],
-			["night_glow", _NIGHT_GLOW], ["stars", stars * (1.0 - smoothstep(-0.2, -0.06, up))],
+			["altitude", altitude], ["night_glow", night_glow], ["stars", stars * (1.0 - smoothstep(-0.2, -0.06, up))],
 			["star_turn", turn], ["ground", _fog_light * 0.6 + _ground_light * 0.4],
 			["cloud_light", below], ["overcast", _overcast * 0.95]]:
 			RenderingServer.material_set_param(rid, pair[0], pair[1])
@@ -489,7 +501,7 @@ func _settings() -> Dictionary:
 		max_distance = max_distance,
 		haze_distance = haze_distance,
 		planet_radius = planet_radius,
-		shadow_strength = shadow_strength * smoothstep(0.02, 0.12, _cloud_sun_direction.y) * (1.0 - 0.9 * _overcast),
+		shadow_strength = shadow_strength * _shadow_share * smoothstep(0.02, 0.12, _cloud_sun_direction.y) * (1.0 - 0.9 * _overcast),
 		shadow_width = shadow_width,
 		fog_density = 3.0 / _now.visibility,
 		fog_height = _now.fog_height,
