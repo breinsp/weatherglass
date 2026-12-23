@@ -17,7 +17,9 @@ void main() {
 		return;
 	}
 	vec4 now = texelFetch(light_now, texel, 0);
-	if (p.planes.w < 0.5) {
+	float t = texelFetch(distance_now, texel, 0).r;
+	// Nothing to average where there can be no cloud: old ones would hang around the edges of houses.
+	if (p.planes.w < 0.5 || t <= 0.0) {
 		imageStore(result, texel, now);
 		return;
 	}
@@ -35,7 +37,6 @@ void main() {
 
 	vec2 uv = (vec2(texel) + 0.5) / vec2(size);
 	vec3 dir = normalize(to_world(view_ray(uv)));
-	float t = texelFetch(distance_now, texel, 0).r;
 	vec3 at = p.cam_pos.xyz + dir * t - p.drift.xyz - p.prev_pos.xyz;
 	vec3 v = vec3(dot(at, p.prev_right.xyz), dot(at, p.prev_up.xyz), dot(at, p.prev_back.xyz));
 	if (v.z >= 0.0) {

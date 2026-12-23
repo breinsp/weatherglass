@@ -11,7 +11,7 @@ layout(set = 0, binding = 3) uniform sampler2D weather_tex;
 layout(set = 0, binding = 4) uniform sampler2D scene_depth;
 // rgb = light, a = how much of the background is still seen
 layout(rgba16f, set = 0, binding = 5) uniform restrict writeonly image2D out_light;
-// r = distance of the cloud, g = distance of the scene behind it
+// r = distance of the cloud, negative if there can be none; g = distance of the scene behind it
 layout(rg32f, set = 0, binding = 6) uniform restrict writeonly image2D out_distance;
 
 #include "clouds.glslinc"
@@ -151,5 +151,6 @@ void main() {
 	seen = mix(1.0, seen, clear_air);
 
 	imageStore(out_light, texel, vec4(light, seen));
-	imageStore(out_distance, texel, vec4(distance_to_cloud, scene, 0.0, 0.0));
+	// Negative where something stands in front of the whole layer.
+	imageStore(out_distance, texel, vec4(part.x < part.y ? distance_to_cloud : -distance_to_cloud, scene, 0.0, 0.0));
 }

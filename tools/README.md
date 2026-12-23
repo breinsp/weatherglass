@@ -8,6 +8,7 @@
 | Tests that need no graphics card | `tools/godot.sh --headless --path . -s res://test/run.gd` |
 | Pictures of every weather, to `artifacts/` | `tools/godot.sh --path . -s res://tools/shots.gd` |
 | Some of them, in some quality | `tools/godot.sh --path . -s res://tools/shots.gd -- fair storm --ultra` |
+| Every kind of anti-aliasing and upscaling, still and moving | `tools/godot.sh --path . -s res://tools/modes.gd` |
 | GPU times | `tools/godot.sh --path . -s res://tools/shots.gd -- --bench` |
 
 Godot does not notice changes in `.glslinc` files. Delete `.godot/imported/*.glsl-*` and import again.

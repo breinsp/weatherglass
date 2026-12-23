@@ -107,7 +107,8 @@ godot --path . -s res://tools/shots.gd -- --bench
 - Glass, water and particles are drawn over clouds and fog, and get neither their fog nor their shadow.
 - No light shafts yet, no puddles or splashes, and no sounds.
 - One layer of clouds. No high cirrus above it.
-- Not tested yet: the preview in the editor, exported games, other graphics cards, and TAA or FSR.
+- Tried with MSAA, TAA, FSR 1 and FSR 2, with Vulkan and Direct3D 12, in the editor, and packed as for an exported
+  game. Not tried: other graphics cards, other systems than Windows, and a finished export with its own executable.
 
 ## License
 

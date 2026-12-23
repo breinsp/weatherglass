@@ -61,8 +61,10 @@ void main() {
 	for (int i = 0; i < 4; i++) {
 		ivec2 o = ivec2(i & 1, i >> 1);
 		ivec2 c = clamp(corner + o, ivec2(0), cloud_size - 1);
-		vec2 d = texelFetch(distance_tex, c, 0).rg;
-		vec4 l = d.r > scene ? vec4(0.0, 0.0, 0.0, 1.0) : texelFetch(light_tex, c, 0);
+		vec2 d = abs(texelFetch(distance_tex, c, 0).rg);
+		// A cloud behind this pixel, which the texel could see past an edge. Where both saw the same thing, its
+		// clouds are in front, even if this frame's one sample missed them and only the average has them.
+		vec4 l = d.r > scene && d.g > scene * 1.1 ? vec4(0.0, 0.0, 0.0, 1.0) : texelFetch(light_tex, c, 0);
 		vec2 b = mix(1.0 - f, f, vec2(o));
 		float apart = abs(min(d.g, p.layer.w) - near_scene) / near_scene;
 		float w = (b.x * b.y + 1e-3) / (0.02 + apart);
