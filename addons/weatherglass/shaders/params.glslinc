@@ -1,0 +1,46 @@
+// Everything the passes share. Filled in by weatherglass_effect.gd (_pack), in the same order.
+layout(std140, set = 0, binding = 0) uniform Params {
+	vec4 cam_right;      // w: 1 / projection[0][0]
+	vec4 cam_up;         // w: 1 / projection[1][1]
+	vec4 cam_back;       // w: projection offset x
+	vec4 cam_pos;        // w: projection offset y
+	vec4 prev_right;     // w: projection[0][0]
+	vec4 prev_up;        // w: projection[1][1]
+	vec4 prev_back;      // w: projection offset x
+	vec4 prev_pos;       // w: projection offset y
+	vec4 sizes;          // full width, full height, cloud width, cloud height
+	vec4 planes;         // projection[2][2] and [3][2], frame number, history can be used
+	vec4 sun_dir;        // towards the sun; w: how forward the light scatters
+	vec4 sun_color;      // w: -
+	vec4 ambient_top;    // w: extinction per meter
+	vec4 ambient_bottom; // w: coverage
+	vec4 layer;          // bottom, top, planet radius, greatest distance
+	vec4 weather_uv;     // offset xy, 1 / tile size, tallness
+	vec4 shape_uv;       // offset xyz, 1 / tile size
+	vec4 detail_uv;      // offset xyz, 1 / tile size
+	vec4 quality;        // steps, light steps, history weight, detail strength
+	vec4 shadow;         // center xz, width, strength
+	vec4 fog;            // extinction per meter at sea level, 1 / height, sea level, how much the sun glows in it
+	vec4 fog_color;      // w: how much lightning brightens the ground
+	vec4 flash;          // position of the lightning; w: strength
+	vec4 drift;          // how far the clouds moved since the last frame; w: distance at which they fade
+} p;
+
+const float NO_HIT = 1e9;
+
+vec3 view_ray(vec2 uv) {
+	vec2 ndc = uv * 2.0 - 1.0;
+	return vec3((ndc.x + p.cam_back.w) * p.cam_right.w, (ndc.y + p.cam_pos.w) * p.cam_up.w, -1.0);
+}
+
+vec3 to_world(vec3 v) {
+	return p.cam_right.xyz * v.x + p.cam_up.xyz * v.y + p.cam_back.xyz * v.z;
+}
+
+// Godot's depth buffer is reversed: 1 is near, 0 is far.
+float depth_to_distance(float depth, vec3 ray) {
+	if (depth <= 0.0) {
+		return NO_HIT;
+	}
+	return p.planes.y / (depth + p.planes.x) * length(ray);
+}

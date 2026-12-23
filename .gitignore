@@ -1,0 +1,4 @@
+.godot/
+artifacts/
+# Godot makes these again when it opens the project.
+*.import

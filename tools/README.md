@@ -1,0 +1,13 @@
+# Tools
+
+`godot.sh` finds and runs Godot from Git Bash. Set `GODOT_BIN` if it does not find yours.
+
+| | |
+|---|---|
+| Import first, after cloning or changing a `.glslinc` | `tools/godot.sh --headless --path . --import` |
+| Tests that need no graphics card | `tools/godot.sh --headless --path . -s res://test/run.gd` |
+| Pictures of every weather, to `artifacts/` | `tools/godot.sh --path . -s res://tools/shots.gd` |
+| Some of them, in some quality | `tools/godot.sh --path . -s res://tools/shots.gd -- fair storm --ultra` |
+| GPU times | `tools/godot.sh --path . -s res://tools/shots.gd -- --bench` |
+
+Godot does not notice changes in `.glslinc` files. Delete `.godot/imported/*.glsl-*` and import again.

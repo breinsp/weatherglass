@@ -1,0 +1,81 @@
+// Tileable noise used to bake the textures. `period` is the number of cells after which it repeats.
+
+uvec3 hash3(uvec3 v) {
+	v = v * 1664525u + 1013904223u;
+	v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+	v ^= v >> 16u;
+	v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+	return v;
+}
+
+vec3 random3(ivec3 cell, int period, int seed) {
+	ivec3 wrapped = ((cell % period) + period) % period;
+	return vec3(hash3(uvec3(wrapped) + uint(seed) * 101u) & 0xFFFFu) / 65535.0;
+}
+
+// 1 at the feature points, 0 far from them: round, billowing shapes.
+float worley(vec3 at, int period, int seed) {
+	at *= float(period);
+	ivec3 cell = ivec3(floor(at));
+	vec3 f = fract(at);
+	float nearest = 1.0;
+	for (int z = -1; z <= 1; z++)
+	for (int y = -1; y <= 1; y++)
+	for (int x = -1; x <= 1; x++) {
+		ivec3 o = ivec3(x, y, z);
+		vec3 d = vec3(o) + random3(cell + o, period, seed) - f;
+		nearest = min(nearest, dot(d, d));
+	}
+	return 1.0 - sqrt(nearest);
+}
+
+float worley_fbm(vec3 at, int period, int seed) {
+	return worley(at, period, seed) * 0.625
+		+ worley(at, period * 2, seed + 1) * 0.25
+		+ worley(at, period * 4, seed + 2) * 0.125;
+}
+
+float gradient(ivec3 cell, vec3 to, int period, int seed) {
+	return dot(random3(cell, period, seed) * 2.0 - 1.0, to);
+}
+
+float perlin(vec3 at, int period, int seed) {
+	at *= float(period);
+	ivec3 c = ivec3(floor(at));
+	vec3 f = fract(at);
+	vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	vec4 low = vec4(
+		gradient(c, f, period, seed),
+		gradient(c + ivec3(1, 0, 0), f - vec3(1, 0, 0), period, seed),
+		gradient(c + ivec3(0, 1, 0), f - vec3(0, 1, 0), period, seed),
+		gradient(c + ivec3(1, 1, 0), f - vec3(1, 1, 0), period, seed));
+	vec4 high = vec4(
+		gradient(c + ivec3(0, 0, 1), f - vec3(0, 0, 1), period, seed),
+		gradient(c + ivec3(1, 0, 1), f - vec3(1, 0, 1), period, seed),
+		gradient(c + ivec3(0, 1, 1), f - vec3(0, 1, 1), period, seed),
+		gradient(c + ivec3(1, 1, 1), f - vec3(1, 1, 1), period, seed));
+	vec4 m = mix(low, high, u.z);
+	vec2 n = mix(m.xz, m.yw, u.x);
+	return mix(n.x, n.y, u.y);
+}
+
+// About -1 to 1.
+float perlin_fbm(vec3 at, int period, int octaves, int seed) {
+	float sum = 0.0;
+	float strength = 1.0;
+	for (int i = 0; i < octaves; i++) {
+		sum += perlin(at, period, seed + i) * strength;
+		period *= 2;
+		strength *= 0.5;
+	}
+	return sum;
+}
+
+// The sums above stay near the middle. This spreads them over 0 to 1.
+float spread(float v) {
+	return clamp((v - 0.2) / 0.58, 0.0, 1.0);
+}
+
+float remap(float v, float from_low, float from_high, float to_low, float to_high) {
+	return to_low + (v - from_low) / (from_high - from_low) * (to_high - to_low);
+}

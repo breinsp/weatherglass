@@ -1,0 +1,84 @@
+// What a cloud is: density at a point. Needs params.glslinc and the three textures.
+
+float remap01(float v, float low, float high) {
+	return clamp((v - low) / max(high - low, 1e-4), 0.0, 1.0);
+}
+
+// Altitude at distance t along a ray. The planet curves away below the camera; this form keeps its
+// precision, which a sphere with a radius of thousands of kilometers does not in 32 bits.
+float altitude_at(float t, float dir_y) {
+	return p.cam_pos.y + t * dir_y + t * t * (1.0 - dir_y * dir_y) / (2.0 * p.layer.z);
+}
+
+// Both distances at which a ray crosses an altitude, or NO_HIT.
+vec2 cross_altitude(float altitude, float dir_y) {
+	float k = (1.0 - dir_y * dir_y) / (2.0 * p.layer.z);
+	float c = p.cam_pos.y - altitude;
+	float disc = dir_y * dir_y - 4.0 * k * c;
+	if (disc < 0.0) {
+		return vec2(NO_HIT);
+	}
+	float q = -0.5 * (dir_y + (dir_y >= 0.0 ? 1.0 : -1.0) * sqrt(disc));
+	float a = abs(k) > 1e-14 ? q / k : NO_HIT * sign(q);
+	float b = abs(q) > 1e-9 ? c / q : 0.0;
+	return vec2(min(a, b), max(a, b));
+}
+
+// The part of a ray that lies in the cloud layer. x > y if there is none.
+vec2 layer_segment(float dir_y) {
+	vec2 low = cross_altitude(p.layer.x, dir_y);
+	vec2 high = cross_altitude(p.layer.y, dir_y);
+	bool low_hit = low.x < NO_HIT;
+	if (p.cam_pos.y < p.layer.x) {
+		return vec2(low.y, high.y);
+	}
+	float leave_low = low_hit && low.x > 0.0 ? low.x : NO_HIT;
+	if (p.cam_pos.y > p.layer.y) {
+		if (high.x >= NO_HIT || high.y <= 0.0) {
+			return vec2(1.0, 0.0);
+		}
+		return vec2(high.x, min(leave_low, high.y));
+	}
+	return vec2(0.0, min(leave_low, high.y));
+}
+
+// `at` has the altitude in y. `fine` adds the wisps.
+float cloud_density(vec3 at, bool fine) {
+	float h = (at.y - p.layer.x) / (p.layer.y - p.layer.x);
+	if (h <= 0.0 || h >= 1.0) {
+		return 0.0;
+	}
+	vec2 weather = textureLod(weather_tex, at.xz * p.weather_uv.z + p.weather_uv.xy, 0.0).rg;
+	float coverage = p.ambient_bottom.w;
+	float local = smoothstep(1.0 - coverage - 0.22, 1.0 - coverage + 0.22, weather.r) * smoothstep(0.0, 0.05, coverage);
+	if (local <= 0.0) {
+		return 0.0;
+	}
+
+	// Flat below, and as high as the weather lets the cloud grow.
+	float height = clamp(mix(0.18, 1.0, p.weather_uv.w) * mix(0.45, 1.15, weather.g) * mix(0.55, 1.0, local), 0.05, 1.0);
+	float profile = smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(height * 0.35, height, h));
+	if (profile <= 0.0) {
+		return 0.0;
+	}
+
+	vec4 shape = textureLod(shape_tex, at * p.shape_uv.w + p.shape_uv.xyz, 0.0);
+	float billows = dot(shape.gba, vec3(0.625, 0.25, 0.125));
+	float body = remap01(shape.r, (1.0 - billows) * 0.45, 1.0);
+	// A closed cover has no gaps between its billows.
+	body = mix(body, 1.0, smoothstep(0.7, 1.0, coverage) * 0.75);
+	float edge = 1.0 - local * profile * 0.9;
+	float d = remap01(body, edge, 1.0) * mix(0.6, 1.0, local);
+	if (d <= 0.0) {
+		return 0.0;
+	}
+	if (fine) {
+		vec3 wisps = textureLod(detail_tex, at * p.detail_uv.w + p.detail_uv.xyz, 0.0).rgb;
+		float cut = dot(wisps, vec3(0.625, 0.25, 0.125));
+		// Torn at the base, billowing above it.
+		cut = mix(cut, 1.0 - cut, clamp(h * 6.0, 0.0, 1.0));
+		d = remap01(d, cut * p.quality.w * (1.0 - d), 1.0);
+	}
+	// Water content rises with height.
+	return d * mix(0.5, 1.4, clamp(h / height, 0.0, 1.0)) * p.ambient_top.w;
+}
