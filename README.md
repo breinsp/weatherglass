@@ -6,7 +6,7 @@
 
 [Quick start](#quick-start) · [How fast is it?](#how-fast-is-it) · [How it works](docs/how-it-works.md) · [What it cannot do](#what-it-cannot-do)
 
-<img src="docs/images/sunset.jpg" alt="Low sun behind broken clouds with glowing edges, over a hazy valley" width="900">
+<img src="docs/images/lake.jpg" alt="A village by a misty lake at sunset, with god rays between glowing clouds" width="900">
 
 </div>
 
@@ -17,6 +17,7 @@
 
 | | |
 |---|---|
+| ![Low sun behind broken clouds with glowing edges, over a hazy valley](docs/images/sunset.jpg) | ![Shafts of light falling from gaps in the clouds onto hills](docs/images/rays.jpg) |
 | ![White clouds and their shadows on green hills](docs/images/fair.jpg) | ![Cloud tops seen from an aircraft's height, with shadows on the ground](docs/images/above.jpg) |
 | ![Moon, stars and moonlit clouds](docs/images/night.jpg) | ![Rain falling between houses under a dark sky](docs/images/storm.jpg) |
 | ![Snow falling on a gray day](docs/images/snow.jpg) | ![Between towering clouds, with small billows on their sides](docs/images/between.jpg) |
