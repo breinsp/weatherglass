@@ -42,7 +42,8 @@ You need Godot 4.7 with the Forward+ renderer. Other versions have not been trie
 2. Add a `Weatherglass` node to your scene.
 3. Give its `weather` one of the files in `addons/weatherglass/weather`.
 
-It uses the scene's `WorldEnvironment` and `DirectionalLight3D`, and makes its own where there is none. To get
+It uses the first `WorldEnvironment` and `DirectionalLight3D` it finds, or the ones you give it, and makes its own where
+there is none. To get
 its sky in an environment of yours, use a `ShaderMaterial` with `shaders/sky.gdshader` as the sky's material.
 Turn off the environment's own fog, or you will have both.
 

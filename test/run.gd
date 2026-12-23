@@ -77,6 +77,13 @@ func _go() -> void:
 	_check(a._shadow_share < noon_shade * 0.6, "cloud shadows are weaker at dusk (%.2f)" % a._shadow_share)
 	_check(jump < 0.35, "the light does not jump at sunset (%.2f)" % jump)
 
+	var other := WorldEnvironment.new()
+	other.environment = Environment.new()
+	root.add_child(other)
+	a.world_environment = other
+	a._process(0.0)
+	_check(other.compositor != null and other.compositor.compositor_effects.size() == 1, "the clouds go to the environment that was chosen")
+	a.world_environment = null
 	a.change_weather(storm, 10.0)
 	for i in 5:
 		a._process(1.0)

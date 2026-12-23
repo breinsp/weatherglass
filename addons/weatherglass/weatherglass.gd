@@ -47,6 +47,8 @@ enum Quality {
 @export_group("Light")
 ## The light that is the sun by day and the moon by night. If empty, the first [DirectionalLight3D] of the scene.
 @export var light: DirectionalLight3D
+## Where the sky and the clouds go. If empty, the first [WorldEnvironment] of the scene.
+@export var world_environment: WorldEnvironment
 @export_range(0.0, 10.0, 0.01) var sun_energy := 2.6
 @export_range(0.0, 2.0, 0.001) var moon_energy := 0.16
 @export var moon_color := Color(0.72, 0.82, 1.0)
@@ -254,7 +256,12 @@ func _get_configuration_warnings() -> PackedStringArray:
 # --- The scene ---
 
 func _find_scene() -> void:
-	if not is_instance_valid(_environment) or not _environment.is_inside_tree():
+	if is_instance_valid(world_environment):
+		if _environment != world_environment:
+			_detach()
+			_environment = world_environment
+			_lit_weather.clear()
+	elif not is_instance_valid(_environment) or not _environment.is_inside_tree():
 		_environment = _find("WorldEnvironment") as WorldEnvironment
 		if _environment == null:
 			_environment = _make_environment()
