@@ -113,8 +113,77 @@ func _go() -> void:
 	a.strike(Vector3.UP * 1000.0)
 	_check(strikes[0] == 1 and a._flash() > 0.5, "lightning strikes")
 
+	await _hear(fair, storm, snow)
 	print("%d checks, %d wrong" % [_checks, _wrong])
 	quit(1 if _wrong else 0)
+
+
+func _hear(fair: WeatherglassWeather, storm: WeatherglassWeather, snow: WeatherglassWeather) -> void:
+	var dry := WeatherglassSound.levels_of(0.0, 0.0)
+	_check(dry.rain + dry.downpour + dry.roof == 0.0, "no rain makes no sound")
+	var loudest := 0.0
+	for i in range(1, 11):
+		var open := WeatherglassSound.levels_of(i * 0.1, 0.0)
+		var power: float = open.rain ** 2 + open.downpour ** 2 * 1.6
+		_check(power > loudest and open.roof == 0.0, "harder rain is louder (%d)" % i)
+		loudest = power
+		var inside := WeatherglassSound.levels_of(i * 0.1, 1.0)
+		_check(inside.roof > inside.rain + inside.downpour, "indoors one hears the roof (%d)" % i)
+	_check(WeatherglassSound.thunder_kind(600.0) == "near" and WeatherglassSound.thunder_kind(9000.0) == "far", "thunder fits the distance")
+	_check(WeatherglassSound.thunder_db(9000.0) < -10.0 and WeatherglassSound.thunder_db(100.0) == 0.0, "far thunder is quieter")
+	for sound: String in ["rain", "downpour", "roof"]:
+		var loop: AudioStreamOggVorbis = load(WeatherglassSound.FOLDER + sound + ".ogg")
+		_check(roundi(loop.get_length() * 44100.0) % 1024 == 0, sound + " has no gap where it starts again")
+
+	for child in root.get_children():
+		child.queue_free()
+	await process_frame
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.global_position = Vector3(0.0, 1.7, 0.0)
+	camera.make_current()
+	var sky := _make(storm)
+	sky.sound_bus = &"Master"
+	var still := WeatherglassWeather.unpacked(storm.packed())
+	still.lightning = 0.0
+	sky.weather = still
+	for i in 3:
+		await physics_frame
+	await process_frame
+	var sound := sky._sound
+	_check(sound._loops.downpour.playing and not sound._loops.roof.playing, "a storm roars under the open sky")
+
+	var roof := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(12.0, 0.2, 12.0)
+	roof.add_child(shape)
+	roof.position = Vector3(0.0, 4.0, 0.0)
+	root.add_child(roof)
+	for i in 60:
+		await physics_frame
+	_check(sky._rain.cover() == 1.0, "a roof is noticed (%.2f)" % sky._rain.cover())
+	for i in 10:
+		sky._process(0.1)
+	_check(sound._loops.roof.playing and sound._loops.roof.volume_db > sound._loops.downpour.volume_db, "rain drums on it")
+
+	sky.strike(Vector3(3400.0, 1500.0, 0.0))
+	_check(sound._coming.size() == 1 and absf(sound._coming[0].wait - 10.0) < 0.1, "thunder needs 10 s for 3.4 km")
+	sound.hear(1.0, 0.0, 9.0)
+	var playing := func() -> int: return sound._voices.filter(func(v: AudioStreamPlayer3D) -> bool: return v.playing).size()
+	_check(playing.call() == 0, "lightning comes first")
+	sound.hear(1.0, 0.0, 1.5)
+	_check(playing.call() == 1 and sound._coming.is_empty(), "then thunder")
+	sky.thunder_volume = 0.0
+	sky.strike(Vector3(1000.0, 1500.0, 0.0))
+	_check(sound._coming.is_empty(), "thunder can be turned off")
+	sky.weather = snow
+	sky._process(0.1)
+	_check(not sound._loops.rain.playing and not sound._loops.downpour.playing, "snow falls without a sound")
+	sky.weather = still
+	sky.rain_volume = 0.0
+	sky._process(0.1)
+	_check(not sound._loops.downpour.playing, "rain can be turned off")
 
 
 func _make(weather: WeatherglassWeather) -> Weatherglass:

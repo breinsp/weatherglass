@@ -2,7 +2,7 @@
 
 # Weatherglass
 
-**Dynamic weather for Godot 4: volumetric clouds, day and night, fog, rain, snow and lightning. One node, no textures.**
+**Dynamic weather for Godot 4: volumetric clouds, day and night, fog, rain, snow, lightning and thunder. One node, no textures.**
 
 [Quick start](#quick-start) · [How fast is it?](#how-fast-is-it) · [How it works](docs/how-it-works.md) · [What it cannot do](#what-it-cannot-do)
 
@@ -32,7 +32,9 @@
   that follows latitude and season. It drives your `DirectionalLight3D`.
 - **Fog and haze** that lie in valleys and glow towards the sun.
 - **Rain and snow** in one draw call, which stay out from under roofs.
-- **Lightning** inside the clouds, with a signal for your thunder.
+- **Lightning** inside the clouds, and **thunder** that follows as late as sound is slow: a crack from close by, a long
+  rumble from far away.
+- **The sound of rain**, from single drops to a roar, which drums on the roof when you step under one.
 - **Change**: blend from any weather to any other, or let a forecast do it.
 - **Multiplayer**: the whole sky fits in a small dictionary that a server can send.
 
@@ -55,11 +57,7 @@ Turn off the environment's own fog, or you will have both.
 func _ready() -> void:
 	sky.day_minutes = 24.0  # a day and a night in 24 minutes
 	sky.change_weather(preload("res://addons/weatherglass/weather/storm.tres"), 60.0)
-	sky.lightning_struck.connect(_on_lightning)
-
-func _on_lightning(position: Vector3, distance: float) -> void:
-	await get_tree().create_timer(distance / 340.0).timeout
-	$Thunder.play()
+	sky.sound_bus = &"World"  # rain and thunder play on this audio bus of yours
 ```
 
 From C#, use it like any GDScript node: `node.Call("change_weather", storm, 60.0)`.
@@ -70,6 +68,9 @@ own as a `WeatherglassWeather` resource.
 **In multiplayer**, send `sky.get_state()` from the server now and then, and call `sky.set_state(state)` on the
 clients. Forecast and lightning are random, so leave `forecast` empty on clients, and send strikes yourself if
 they matter to the game.
+
+**Sound**: `rain_volume` and `thunder_volume` set how loud it is, and 0 turns it off. To play thunder of your own, connect
+to `lightning_struck`. Every file in `addons/weatherglass/sounds` can be replaced or left out.
 
 **Wet ground**: `sky.wetness` rises in the rain and falls afterwards. Hand it to your materials, as the demo does.
 
@@ -112,7 +113,8 @@ godot --path . -s res://tools/shots.gd -- --bench
 - Glass, water and particles are drawn over clouds and fog, and get neither their fog nor their shadow.
 - Houses, trees and mountains only throw god rays while the sun is in the picture or just outside it. Clouds always do,
   until the sun is about to set.
-- No puddles or splashes, and no sounds.
+- No puddles or splashes, and no sound of wind. Every roof sounds the same, whatever it is made of.
+- The sounds are worked out, not recorded, and were made by looking at measurements, not by listening.
 - One layer of clouds. No high cirrus above it.
 - Tried with MSAA, TAA, FSR 1 and FSR 2, with Vulkan and Direct3D 12, in the editor, and packed as for an exported
   game. Not tried: other graphics cards, other systems than Windows, and a finished export with its own executable.

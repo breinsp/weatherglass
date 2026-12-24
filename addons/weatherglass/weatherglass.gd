@@ -2,12 +2,12 @@
 @icon("weatherglass.svg")
 class_name Weatherglass
 extends Node
-## Sky and weather: day and night, volumetric clouds with shadows, fog, rain, snow and lightning.
+## Sky and weather: day and night, volumetric clouds with shadows, fog, rain, snow, lightning and thunder.
 ##
 ## Add this node to a scene. It uses the scene's [WorldEnvironment] and [DirectionalLight3D] and makes its
 ## own where there is none. The clouds and the fog need the Forward+ renderer.
 
-## Lightning struck. Play the thunder after [param distance] / 340 seconds.
+## Lightning struck. The thunder follows by itself, see [member thunder_volume].
 signal lightning_struck(position: Vector3, distance: float)
 ## The sky begins to change to another weather.
 signal weather_changing(next: WeatherglassWeather, seconds: float)
@@ -72,6 +72,14 @@ enum Quality {
 ## Physics layers that keep rain and snow out.
 @export_flags_3d_physics var shelter_mask := 1
 
+@export_group("Sound")
+## How loud the rain is. 0 turns it off.
+@export_range(0.0, 2.0, 0.01) var rain_volume := 1.0
+## How loud thunder is. 0 turns it off, for a game that plays its own at [signal lightning_struck].
+@export_range(0.0, 2.0, 0.01) var thunder_volume := 1.0
+## The audio bus that rain and thunder play on.
+@export var sound_bus := &"Master"
+
 @export_group("Dimensions")
 ## Height at which the fog is thickest.
 @export_range(-1000.0, 5000.0, 0.1, "or_greater", "or_less", "suffix:m") var sea_level := 0.0
@@ -109,6 +117,7 @@ const _STEPS := {
 
 var _effect: WeatherglassEffect
 var _rain: WeatherglassPrecipitation
+var _sound: WeatherglassSound
 var _compositor: Compositor
 var _environment: WorldEnvironment
 var _own_compositor := false
@@ -145,6 +154,9 @@ func _enter_tree() -> void:
 	_effect = WeatherglassEffect.new()
 	_rain = WeatherglassPrecipitation.new()
 	add_child(_rain, false, Node.INTERNAL_MODE_BACK)
+	if not Engine.is_editor_hint():
+		_sound = WeatherglassSound.new()
+		add_child(_sound, false, Node.INTERNAL_MODE_BACK)
 	_lit_weather.clear()
 
 
@@ -152,6 +164,9 @@ func _exit_tree() -> void:
 	_detach()
 	_effect = null
 	_rain.queue_free()
+	if _sound:
+		_sound.queue_free()
+		_sound = null
 
 
 func _notification(what: int) -> void:
@@ -184,6 +199,11 @@ func _process(delta: float) -> void:
 	wetness = clampf(wetness + delta * (rains / 25.0 if rains > 0.02 else -1.0 / 150.0), 0.0, 1.0)
 	_rain.shelter_mask = shelter_mask
 	_rain.fall(_now.precipitation, _now.snow, _wind(), _color(_rain_light), delta)
+	if _sound:
+		_sound.rain_volume = rain_volume
+		_sound.thunder_volume = thunder_volume
+		_sound.bus = sound_bus
+		_sound.hear(rains, _rain.cover(), delta)
 	_effect.set_settings(_settings())
 
 
@@ -213,6 +233,12 @@ func strike(position: Vector3) -> void:
 	_flash_at = position
 	_flash_age = 0.0
 	var camera := get_viewport().get_camera_3d()
+	if _sound and camera:
+		_sound.thunder_volume = thunder_volume
+		# The channel comes down to the ground, and one hears the nearest part of it first.
+		var ear := camera.global_position
+		var foot := Vector3(position.x, minf(sea_level, position.y), position.z)
+		_sound.thunder(position, ear.distance_to(Geometry3D.get_closest_point_to_segment(ear, foot, position)))
 	lightning_struck.emit(position, camera.global_position.distance_to(position) if camera else 0.0)
 
 

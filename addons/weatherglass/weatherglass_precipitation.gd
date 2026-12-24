@@ -77,6 +77,21 @@ func fall(amount: float, snow: float, wind: Vector3, light: Color, delta: float)
 		_texture.update(_image)
 
 
+## How much of what is right above the camera is roof, from 0 to 1.
+func cover() -> float:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or shelter_mask == 0 or not is_physics_processing():
+		return 0.0
+	var ear := camera.global_position
+	var center := Vector2i(floori(ear.x / CELL_SIZE), floori(ear.z / CELL_SIZE))
+	var covered := 0
+	for j in range(-2, 3):
+		for i in range(-2, 3):
+			var height := _heights[posmod(center.y + j, CELLS) * CELLS + posmod(center.x + i, CELLS)]
+			covered += int(height > ear.y + 0.3)
+	return covered / 25.0
+
+
 func _physics_process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or Engine.is_editor_hint():
