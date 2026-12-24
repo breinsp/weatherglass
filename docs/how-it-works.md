@@ -50,3 +50,18 @@ is made brighter, as eyes would, and the moon is far brighter than the real one.
 `precipitation.gdshader` moves nothing from frame to frame. Every drop gets its place from its number and from how far
 all have fallen, in a box around the camera that wraps around. Forty rays per physics frame keep a height map of
 roofs around the camera, and drops below it are not drawn.
+
+## Sound
+
+`tools/sounds.py` works out every sound; nothing is recorded.
+
+**Rain** is three loops: noise shaped like distant rain, with thousands of single drops on top. The harder it rains, the more
+the one with audible drops gives way to one where they run into a roar. The third is a roof from below. The height map
+that keeps rain out of houses also says how much of what is above the camera is roof, and that fades between
+outside and inside (`weatherglass_sound.gd`).
+
+**Thunder** starts from a crooked channel, up from the ground and then for kilometers through the cloud, in pieces of 4 m.
+Each piece sends out a short pressure wave. The ear gets all of them, each as late, as weak and as dull as its distance
+makes it. Pieces that lie across the line of hearing arrive together and make a clap, the others follow one by one and
+make the rumble. Echoes are noise that fades. There are nine sounds, three each for 350 m, 1800 m and 5000 m.
+Loud parts are turned down and low ones too, or small speakers would play only the first clap.
