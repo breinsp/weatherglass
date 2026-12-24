@@ -46,6 +46,8 @@ func _go() -> void:
 
 	# The node
 	var a := _make(fair)
+	a.skip(100.0)
+	_check(absf(a._wind_x) > 100.0, "wind can be skipped before the first frame")
 	await process_frame
 	a.time_of_day = 12.0
 	await process_frame

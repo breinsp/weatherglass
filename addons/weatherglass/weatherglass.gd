@@ -353,7 +353,8 @@ func _follow_forecast(delta: float) -> void:
 
 
 func _wind() -> Vector3:
-	var speed := _now.wind_speed if _now else 0.0
+	var present := get_current_weather() # there is no _now before the first frame
+	var speed := present.wind_speed if present else 0.0
 	var angle := deg_to_rad(wind_direction)
 	return Vector3(cos(angle), 0.0, sin(angle)) * speed
 
