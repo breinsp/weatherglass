@@ -58,7 +58,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 at = UV * 2.0 - 1.0;
+	// With MSAA a pixel that a drop only touches reads UV at its center, outside of the drop, where the shape would be
+	// negative and the drop take light away: black dots.
+	vec2 at = clamp(UV * 2.0 - 1.0, -1.0, 1.0);
 	float shape = mix((1.0 - at.x * at.x) * (1.0 - at.y * at.y), smoothstep(1.0, 0.3, length(at)), step(0.5, snow));
 	ALBEDO = light_color;
 	ALPHA = shape * strength * mix(0.32, 0.9, snow);
