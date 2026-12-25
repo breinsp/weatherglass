@@ -42,7 +42,8 @@ void vertex() {
 	vec3 side = normalize(cross(along, off));
 	// A drop is a streak as long as it falls in a fiftieth of a second. Never thinner than about a pixel,
 	// but fainter instead.
-	float pixel = apart * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	// abs: with Forward+ and Mobile the picture is upside down on its way, and the entry negative.
+	float pixel = apart * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float real_width = mix(0.0025, 0.011, snow);
 	float width = max(real_width, pixel * 0.7);
 	strength *= mix(sqrt(real_width / width), real_width / width, snow);
