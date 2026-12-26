@@ -103,6 +103,8 @@ var sun_direction := Vector3.UP
 ## Towards the moon.
 var moon_direction := Vector3.DOWN
 
+# How far coverage, density, tallness, bottom and top may move before the light is worked out again. Steps too small to see.
+const _CLOUD_STEPS: Array[float] = [0.005, 0.0005, 0.01, 20.0, 40.0]
 const _SKY := preload("shaders/sky.gdshader")
 const _NIGHT_GLOW := Vector3(0.004, 0.007, 0.015)
 # Light that reaches the ground after the sun has set, scattered more than once high up in the air.
@@ -139,7 +141,7 @@ var _flash_at := Vector3.ZERO
 # Colors of the light, worked out again when the sun or the weather has moved a little.
 var _lit_sun := Vector3.ZERO
 var _lit_altitude := 0.0
-var _lit_weather := PackedFloat32Array()
+var _lit_clouds := PackedFloat32Array()
 var _cloud_sun := Vector3.ZERO
 var _cloud_sun_direction := Vector3.UP
 var _sky_light := Vector3.ZERO
@@ -157,7 +159,7 @@ func _enter_tree() -> void:
 	if not Engine.is_editor_hint():
 		_sound = WeatherglassSound.new()
 		add_child(_sound, false, Node.INTERNAL_MODE_BACK)
-	_lit_weather.clear()
+	_lit_clouds.clear()
 
 
 func _exit_tree() -> void:
@@ -290,12 +292,12 @@ func _find_scene() -> void:
 		if _environment != world_environment:
 			_detach()
 			_environment = world_environment
-			_lit_weather.clear()
+			_lit_clouds.clear()
 	elif not is_instance_valid(_environment) or not _environment.is_inside_tree():
 		_environment = _find("WorldEnvironment") as WorldEnvironment
 		if _environment == null:
 			_environment = _make_environment()
-		_lit_weather.clear()
+		_lit_clouds.clear()
 	if is_instance_valid(light):
 		_light = light
 	elif not is_instance_valid(_light) or not _light.is_inside_tree():
@@ -305,7 +307,7 @@ func _find_scene() -> void:
 			_light.shadow_enabled = true
 			_light.directional_shadow_max_distance = 300.0
 			add_child(_light, false, Node.INTERNAL_MODE_BACK)
-		_lit_weather.clear()
+		_lit_clouds.clear()
 
 
 func _find(type: String) -> Node:
@@ -432,15 +434,17 @@ func _on_sky(hour: float, declination: float) -> Vector3:
 # --- Light ---
 
 func _update_light() -> void:
-	var numbers := _now.packed()
+	# Of the weather only the clouds matter here. A change of weather may take minutes, and the sky's reflections would
+	# never be done if they began anew with every frame of it.
+	var clouds := PackedFloat32Array([_now.coverage, _now.density, _now.tallness, _now.bottom, _now.top])
 	# In kilometers, and in steps: every change makes Godot draw the sky's reflections again.
 	var camera := get_viewport().get_camera_3d()
 	var altitude := snappedf(clampf((camera.global_position.y - sea_level) * 0.001, 0.0, 30.0), 0.1) if camera else 0.0
 	# A thirtieth of a degree, a sixteenth of the sun's width.
-	if sun_direction.distance_squared_to(_lit_sun) < 3.4e-7 and numbers == _lit_weather and altitude == _lit_altitude:
+	if sun_direction.distance_squared_to(_lit_sun) < 3.4e-7 and _are_alike(clouds, _lit_clouds) and altitude == _lit_altitude:
 		return
 	_lit_sun = sun_direction
-	_lit_weather = numbers
+	_lit_clouds = clouds
 	_lit_altitude = altitude
 
 	_overcast = smoothstep(0.5, 1.0, _now.coverage)
@@ -505,6 +509,15 @@ func _update_light() -> void:
 			["star_turn", turn], ["ground", _fog_light * 0.6 + _ground_light * 0.4],
 			["cloud_light", below], ["overcast", _overcast * 0.95]]:
 			RenderingServer.material_set_param(rid, pair[0], pair[1])
+
+
+static func _are_alike(clouds: PackedFloat32Array, others: PackedFloat32Array) -> bool:
+	if clouds.size() != others.size():
+		return false
+	for i in clouds.size():
+		if absf(clouds[i] - others[i]) > _CLOUD_STEPS[i]:
+			return false
+	return true
 
 
 static func _color(v: Vector3) -> Color:

@@ -79,6 +79,21 @@ func _go() -> void:
 	_check(a._shadow_share < noon_shade * 0.6, "cloud shadows are weaker at dusk (%.2f)" % a._shadow_share)
 	_check(jump < 0.35, "the light does not jump at sunset (%.2f)" % jump)
 
+	# A slow change
+	a.time_of_day = 12.0
+	a._process(0.0)
+	a.change_weather(storm, 180.0)
+	var renewed := 0
+	var lit := a._lit_clouds
+	for i in 180 * 60 + 60:
+		a._process(1.0 / 60.0)
+		if a._lit_clouds != lit:
+			renewed += 1
+			lit = a._lit_clouds
+	_check(renewed > 60 and renewed < 180 * 4, "a slow change renews the light now and then, not with every frame (%d)" % renewed)
+	_check(absf(a._overcast - smoothstep(0.5, 1.0, storm.coverage)) < 0.03, "and ends where it should")
+	a.weather = fair
+
 	var other := WorldEnvironment.new()
 	other.environment = Environment.new()
 	root.add_child(other)
